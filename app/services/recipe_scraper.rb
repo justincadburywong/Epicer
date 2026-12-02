@@ -9,6 +9,14 @@ class RecipeScraper
     response = fetch_page
     doc = Nokogiri::HTML(response.body)
     
+    # Log what we're seeing
+    all_scripts = doc.css('script')
+    Rails.logger.info "Total script tags found: #{all_scripts.count}"
+    all_scripts.each do |script|
+      type = script['type']
+      Rails.logger.info "Script tag with type: #{type.inspect}" if type
+    end
+    
     recipe_data = extract_json_ld(doc) || extract_microdata(doc) || extract_fallback(doc)
     
     raise ScrapingError, "Could not find recipe data on this page" if recipe_data.blank?
