@@ -58,28 +58,44 @@ class RecipeScraper
   end
 
   def extract_json_ld(doc)
-    doc.css('script[type="application/ld+json"]').each do |script|
+    scripts = doc.css('script[type="application/ld+json"]')
+    Rails.logger.info "Found #{scripts.count} JSON-LD script tags"
+    
+    scripts.each_with_index do |script, i|
       begin
         data = JSON.parse(script.text)
+        Rails.logger.info "Script #{i}: parsed successfully, top-level keys: #{data.keys.join(', ')}"
         recipe = find_recipe_in_json(data)
-        return recipe if recipe
-      rescue JSON::ParserError
+        if recipe
+          Rails.logger.info "Found recipe in script #{i}"
+          return recipe
+        end
+      rescue JSON::ParserError => e
+        Rails.logger.warn "Script #{i}: JSON parse error - #{e.message}"
         next
       end
     end
+    Rails.logger.warn "No recipe found in any JSON-LD script"
     nil
   end
 
   def find_recipe_in_json(data)
+    Rails.logger.debug "find_recipe_in_json called with data type: #{data.class}"
+    
     return data if recipe_type?(data)
     
     if data.is_a?(Array)
-      data.each do |item|
+      Rails.logger.debug "Data is an array with #{data.length} items"
+      data.each_with_index do |item, i|
         result = find_recipe_in_json(item)
-        return result if result
+        if result
+          Rails.logger.debug "Found recipe at array index #{i}"
+          return result
+        end
       end
     elsif data.is_a?(Hash)
       if data["@graph"]
+        Rails.logger.debug "Found @graph with #{data["@graph"].length} items"
         return find_recipe_in_json(data["@graph"])
       end
     end
