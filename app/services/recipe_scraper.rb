@@ -73,13 +73,15 @@ class RecipeScraper
       begin
         data = JSON.parse(script.text)
         Rails.logger.info "Script #{i}: parsed successfully, top-level keys: #{data.keys.join(', ')}"
+        Rails.logger.debug "Script #{i} data type: #{data.class}, @type: #{data['@type']}"
         recipe = find_recipe_in_json(data)
         if recipe
-          Rails.logger.info "Found recipe in script #{i}"
+          Rails.logger.info "Found recipe in script #{i} with keys: #{recipe.keys.join(', ')}"
           return recipe
         end
       rescue JSON::ParserError => e
         Rails.logger.warn "Script #{i}: JSON parse error - #{e.message}"
+        Rails.logger.debug "Script #{i} content preview: #{script.text[0..500]}"
         next
       end
     end
@@ -95,6 +97,7 @@ class RecipeScraper
     if data.is_a?(Array)
       Rails.logger.debug "Data is an array with #{data.length} items"
       data.each_with_index do |item, i|
+        Rails.logger.debug "Checking array item #{i}, @type: #{item['@type'] rescue 'N/A'}"
         result = find_recipe_in_json(item)
         if result
           Rails.logger.debug "Found recipe at array index #{i}"
@@ -114,7 +117,19 @@ class RecipeScraper
   def recipe_type?(data)
     return false unless data.is_a?(Hash)
     type = data["@type"]
-    type == "Recipe" || (type.is_a?(Array) && type.include?("Recipe"))
+    Rails.logger.debug "recipe_type? check: @type = #{type.inspect}"
+    
+    # Check for direct Recipe type
+    return true if type == "Recipe"
+    
+    # Check if Recipe is in an array of types
+    return true if type.is_a?(Array) && type.include?("Recipe")
+    
+    # Check for schema.org/Recipe context as fallback
+    context = data["@context"]
+    return true if context&.include?("schema.org/Recipe")
+    
+    false
   end
 
   def extract_microdata(doc)
