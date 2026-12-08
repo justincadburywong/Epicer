@@ -57,15 +57,12 @@ class RecipeScraper
       ENV["SSL_CERT_FILE"],
       "/etc/ssl/cert.pem",
       "/usr/local/etc/ca-certificates/cert.pem",
-      "/usr/local/etc/openssl@3/cert.pem",
-      "/opt/homebrew/etc/ca-certificates/cert.pem",
-      "/opt/homebrew/etc/openssl@3/cert.pem"
+      "/usr/local/etc/openssl@3/cert.pem"
     ].compact.find { |f| File.exist?(f) }
   end
 
   def ssl_verify_mode
-    # Skip SSL verification if env var is set OR if no cert file is found
-    ENV["SCRAPER_SKIP_SSL_VERIFY"] == "true" || ssl_ca_file.nil? ? false : true
+    ENV["SCRAPER_SKIP_SSL_VERIFY"] == "true" ? false : true
   end
 
   def extract_json_ld(doc)
